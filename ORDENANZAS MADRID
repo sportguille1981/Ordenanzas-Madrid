@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Asistente de Ordenanzas - Madrid</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carga de la fuente Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Iconos de Lucide -->
+    <script src="https://unpkg.com/lucide-react@latest/dist/umd/lucide.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Animación de pulsación para el estado "escuchando" */
+        .pulsing {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 20px rgba(59, 130, 246, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+            }
+        }
+        /* Animación de spinner */
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #09f;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center justify-between p-4 text-gray-800">
+
+    <!-- Contenedor Principal -->
+    <main class="w-full max-w-2xl mx-auto bg-white rounded-lg shadow-xl p-6 md:p-8 mt-10 flex flex-col items-center">
+
+        <!-- Cabecera -->
+        <div class="text-center mb-6">
+            <h1 class="text-2xl md:text-3xl font-bold text-blue-700">Asistente de Ordenanzas</h1>
+            <h2 class="text-lg md:text-xl text-gray-600">Ayuntamiento de Madrid</h2>
+        </div>
+
+        <!-- Botón de Micrófono y Estado -->
+        <div class="flex flex-col items-center justify-center w-full space-y-4">
+            <button id="micButton" class="bg-blue-600 hover:bg-blue-700 text-white rounded-full p-6 transition-all duration-300 shadow-lg focus:outline-none focus:ring-4 focus:ring-blue-300 disabled:bg-gray-400">
+                <!-- Icono de Micrófono (SVG) -->
+                <svg id="micIcon" xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mic">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" x2="12" y1="19" y2="22"/>
+                </svg>
+                <!-- Spinner (oculto por defecto) -->
+                <div id="spinner" class="spinner hidden"></div>
+            </button>
+            <p id="statusMessage" class="text-gray-500 h-6 text-center">Pulsa el botón y describe la situación</p>
+        </div>
+
+        <!-- Contenedor de Errores -->
+        <div id="errorContainer" class="mt-6 w-full bg-red-100 border border-red-300 text-red-800 rounded-lg p-4 text-center hidden">
+            <p id="errorMessage"></p>
+        </div>
+
+        <!-- Contenedor de Resultados -->
+        <div id="resultsContainer" class="mt-8 w-full space-y-4 hidden">
+            <!-- Transcripción del usuario -->
+            <div class="bg-gray-50 rounded-lg p-4">
+                <h3 class="font-semibold text-gray-500">Tu descripción:</h3>
+                <p id="userTranscript" class="italic text-gray-700"></p>
+            </div>
+
+            <!-- Resultados de la IA -->
+            <div class="border border-blue-200 bg-white rounded-lg shadow-sm">
+                <div class="p-4 border-b">
+                    <h3 class="font-semibold text-gray-500">Concepto a Denunciar (Sugerido por IA):</h3>
+                    <p id="resultConcepto" class="text-xl font-bold text-blue-700"></p>
+                </div>
+                <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <h3 class="font-semibold text-gray-500">Ordenanza Aplicable:</h3>
+                        <p id="resultOrdenanza"></p>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-gray-500">Tipo de Infracción:</h3>
+                        <p id="resultInfraccion" class="font-medium"></p>
+                    </div>
+                    <div class="md:col-span-2">
+                        <h3 class="font-semibold text-gray-500">Sanción Correspondiente:</h3>
+                        <p id="resultSancion"></p>
+                    </div>
+                </div>
+                <div class="p-4 bg-gray-50 border-t rounded-b-lg">
+                    <h3 class="font-semibold text-gray-500 mb-2">Fuentes de Información (IA):</h3>
+                    <ul id="resultFuentes" class="list-disc list-inside space-y-1 text-sm">
+                        <!-- Las fuentes se añadirán aquí dinámicamente -->
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Pie de página con descargo de responsabilidad -->
+    <footer class="w-full max-w-2xl mx-auto text-center text-xs text-gray-500 p-4 mt-4">
+        <p><strong>Aviso:</strong> Esta herramienta utiliza IA y búsqueda web para generar sugerencias. La información es orientativa y no constituye asesoramiento legal. Verifica siempre la información con fuentes oficiales del Ayuntamiento de Madrid antes de iniciar cualquier trámite.</p>
+    </footer>
+
+    <script>
+        // --- Referencias al DOM ---
+        const micButton = document.getElementById('micButton');
+        const micIcon = document.getElementById('micIcon');
+        const spinner = document.getElementById('spinner');
+        const statusMessage = document.getElementById('statusMessage');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const errorContainer = document.getElementById('errorContainer');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // --- Referencias a los campos de resultado ---
+        const userTranscript = document.getElementById('userTranscript');
+        const resultConcepto = document.getElementById('resultConcepto');
+        const resultOrdenanza = document.getElementById('resultOrdenanza');
+        const resultInfraccion = document.getElementById('resultInfraccion');
+        const resultSancion = document.getElementById('resultSancion');
+        const resultFuentes = document.getElementById('resultFuentes');
+
+        // --- Configuración de la API de Voz ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+
+        if (!SpeechRecognition) {
+            showError("Tu navegador no soporta la API de reconocimiento de voz. Intenta con Chrome o Firefox.");
+            micButton.disabled = true;
+        } else {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'es-ES'; // Español de España
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+        }
+
+        // --- Lógica de la Aplicación ---
+
+        // 1. Iniciar reconocimiento de voz
+        micButton.addEventListener('click', () => {
+            if (recognition) {
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.error("Error al iniciar el reconocimiento:", e);
+                    showError("No se pudo iniciar el micrófono. ¿Ya diste permiso?");
+                }
+            }
+        });
+
+        // 2. Eventos del reconocimiento de voz
+        recognition.onstart = () => {
+            setUIState('listening');
+        };
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            console.log("Transcripción:", transcript);
+            userTranscript.textContent = `"${transcript}"`;
+            callGeminiAPI(transcript);
+        };
+
+        recognition.onend = () => {
+            // No cambiamos el estado aquí, se hará en callGeminiAPI
+        };
+
+        recognition.onerror = (event) => {
+            let errorMsg = "Ocurrió un error al escuchar.";
+            if (event.error === 'no-speech') {
+                errorMsg = "No se detectó voz. Inténtalo de nuevo.";
+            } else if (event.error === 'audio-capture') {
+                errorMsg = "Error al capturar el audio. Revisa tu micrófono.";
+            } else if (event.error === 'not-allowed') {
+                errorMsg = "Permiso de micrófono denegado. Debes activarlo en tu navegador.";
+            }
+            showError(errorMsg);
+            setUIState('idle');
+        };
+
+        // 3. Llamada a la API de Gemini (IA)
+        async function callGeminiAPI(userQuery) {
+            setUIState('processing');
+
+            const apiKey = ""; // Deja esto vacío, se gestionará automáticamente
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            const systemPrompt = `
+                Eres un asistente experto en las Ordenanzas Municipales del Ayuntamiento de Madrid. El usuario te describirá una situación en lenguaje sencillo.
+                Tu tarea es:
+                1.  Identificar la posible infracción.
+                2.  Buscar la ordenanza municipal específica que aplica (usando la búsqueda de Google).
+                3.  Sugerir el "Concepto a Denunciar" formal y técnico.
+                4.  Indicar el "Tipo de Infracción" (Leve, Grave, Muy Grave).
+                5.  Resumir la "Sanción Correspondiente" (ej. "Multa de 751€ a 1.500€").
+                6.  Basar tu respuesta EXCLUSIVAMENTE en la información encontrada en las fuentes oficiales (web del Ayuntamiento de Madrid, BOE, etc.).
+                7.  Devolver esta información en el formato JSON solicitado. No añadas explicaciones fuera del JSON.
+            `;
+
+            const payload = {
+                contents: [{
+                    parts: [{ text: userQuery }]
+                }],
+                tools: [{ "google_search": {} }], // Habilitar la búsqueda de Google
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            "concepto_a_denunciar": { "type": "STRING", "description": "El término técnico o formal para la denuncia." },
+                            "ordenanza_aplicable": { "type": "STRING", "description": "Nombre de la ordenanza municipal infringida (ej: 'Ordenanza de Limpieza de los Espacios Públicos')." },
+                            "tipo_infraccion": { "type": "STRING", "description": "Leve, Grave, o Muy Grave." },
+                            "rango_sancion": { "type": "STRING", "description": "Descripción de la sanción, ej: 'Multa de 750€ a 1.500€'." }
+                        },
+                        required: ["concepto_a_denunciar", "ordenanza_aplicable", "tipo_infraccion", "rango_sancion"]
+                    }
+                }
+            };
+
+            try {
+                // Implementación de reintento simple
+                let response;
+                for (let i = 0; i < 3; i++) {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) break; // Éxito, salir del bucle
+                    if (response.status === 429 || response.status >= 500) {
+                        // Esperar antes de reintentar
+                        await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1)));
+                    } else {
+                        break; // Error no recuperable
+                    }
+                }
+
+                if (!response.ok) {
+                    throw new Error(`Error de red o API: ${response.status} ${response.statusText}`);
+                }
+
+                const result = await response.json();
+                console.log("Respuesta de la API:", result);
+
+                const candidate = result.candidates?.[0];
+                if (!candidate || !candidate.content?.parts?.[0]?.text) {
+                    throw new Error("Respuesta de la IA inválida o vacía.");
+                }
+
+                const jsonData = JSON.parse(candidate.content.parts[0].text);
+                const groundingMetadata = candidate.groundingMetadata;
+
+                displayResults(jsonData, groundingMetadata);
+
+            } catch (error) {
+                console.error("Error en callGeminiAPI:", error);
+                showError(`Error al procesar la solicitud de IA: ${error.message}`);
+                setUIState('idle');
+            }
+        }
+
+        // 4. Mostrar resultados
+        function displayResults(data, metadata) {
+            resultConcepto.textContent = data.concepto_a_denunciar || "No especificado";
+            resultOrdenanza.textContent = data.ordenanza_aplicable || "No especificado";
+            resultInfraccion.textContent = data.tipo_infraccion || "No especificado";
+            resultSancion.textContent = data.rango_sancion || "No especificado";
+
+            // Mostrar fuentes de la búsqueda
+            resultFuentes.innerHTML = ""; // Limpiar fuentes anteriores
+            let sources = [];
+            if (metadata && metadata.groundingAttributions) {
+                sources = metadata.groundingAttributions
+                    .map(attr => attr.web)
+                    .filter(web => web && web.uri && web.title);
+            }
+
+            if (sources.length > 0) {
+                sources.forEach(source => {
+                    const li = document.createElement('li');
+                    const a = document.createElement('a');
+                    a.href = source.uri;
+                    a.textContent = source.title;
+                    a.target = "_blank";
+                    a.rel = "noopener noreferrer";
+                    a.className = "text-blue-600 hover:underline";
+                    li.appendChild(a);
+                    resultFuentes.appendChild(li);
+                });
+            } else {
+                resultFuentes.innerHTML = "<li>No se encontraron fuentes web específicas.</li>";
+            }
+
+            setUIState('results');
+        }
+
+        // 5. Gestionar estados de la UI
+        function setUIState(state) {
+            // Resetear todo primero
+            micButton.disabled = false;
+            micButton.classList.remove('pulsing');
+            micIcon.classList.remove('hidden');
+            spinner.classList.add('hidden');
+            resultsContainer.classList.add('hidden');
+            errorContainer.classList.add('hidden');
+            statusMessage.textContent = "Pulsa el botón y describe la situación";
+
+            if (state === 'listening') {
+                statusMessage.textContent = "Escuchando...";
+                micButton.classList.add('pulsing');
+                micButton.disabled = true;
+            } else if (state === 'processing') {
+                statusMessage.textContent = "Procesando... Buscando en ordenanzas...";
+                micButton.disabled = true;
+                micIcon.classList.add('hidden');
+                spinner.classList.remove('hidden');
+            } else if (state === 'results') {
+                resultsContainer.classList.remove('hidden');
+                statusMessage.textContent = "Pulsa de nuevo para otra consulta";
+            } else if (state === 'idle') {
+                // Estado por defecto
+            }
+        }
+
+        // 6. Mostrar errores
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorContainer.classList.remove('hidden');
+            // Ocultar error después de 5 segundos
+            setTimeout(() => {
+                errorContainer.classList.add('hidden');
+            }, 5000);
+        }
+
+    </script>
+</body>
+</html>
+
